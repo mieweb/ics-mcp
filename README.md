@@ -33,9 +33,18 @@ All configuration is via environment variables:
 | --- | --- | --- | --- |
 | `ICS_URL` | **yes** | — | `https://…/calendar.ics` feed URL (or a `file://` path). |
 | `ICS_CALENDAR_NAME` | no | `Calendar` | Friendly name reported in tool output. |
-| `ICS_TIMEZONE` | no | system local | IANA tz (e.g. `America/New_York`) for queries without an explicit zone. |
-| `ICS_CACHE_TTL` | no | `300` | Seconds to cache the fetched feed between refreshes. |
-| `ICS_HTTP_TIMEOUT` | no | `30` | Feed fetch timeout, in seconds. |
+| `ICS_TIMEZONE` | no | system local | IANA timezone for queries and returned times; invalid explicit names fail startup. |
+| `ICS_CACHE_TTL` | no | `300` | Cache lifetime in seconds, from 0 to 86400; zero disables caching. |
+| `ICS_HTTP_TIMEOUT` | no | `30` | Per-network-operation timeout, greater than zero and at most 120 seconds. |
+| `ICS_ALLOWED_HOSTS` | no | empty | Comma-separated additional HTTPS redirect hostnames; the original feed host is always allowed. |
+
+## Limits and event handling
+
+A bare ISO end date includes the whole day; an explicit timestamp, including midnight, is used as supplied. Ordering and elapsed query spans are validated by UTC instant across DST transitions. Event selection preserves local all-day and floating-time behavior, and returned times use `ICS_TIMEZONE`. Cancelled occurrences are excluded after recurrence expansion, all-day end dates remain exclusive, and results are sorted by absolute time. Event `URL` fields are returned when supplied. All five tools carry read-only MCP annotations.
+
+Feeds are limited to 2 MiB of decoded content. Query spans cannot exceed 366 days, and results are limited to 1,000 events and approximately 2 MiB of event data. Conservative recurrence budgets and provably impossible positional rules are checked before expansion. Remaining expansion runs in a separate Python worker with a five-second execution timeout, including rules whose empty periods never yield a result. Expensive calendars may be rejected even when filters would yield fewer events; results are rejected rather than silently truncated. Worker startup and cleanup add overhead, and HTTP timeouts still apply separately. See [the hardening notes](docs/HARDENING.md) for tradeoffs and compatibility changes.
+
+HTTPS and `webcal://` are supported, including uppercase and mixed-case schemes. Plain HTTP is restricted to loopback fixtures. Redirects are limited to five and checked before each request; after any HTTPS hop, later HTTP redirects are rejected, including chains that started on loopback HTTP. Host comparisons normalize Unicode and punycode spellings to the same IDNA representation; additional redirect hosts require `ICS_ALLOWED_HOSTS`. Inherited proxy environment variables are not used. The cache uses a monotonic clock and a failed refresh remains an error rather than silently serving expired data.
 
 ## Usage
 
@@ -91,6 +100,15 @@ git clone https://github.com/mieweb/ics-mcp
 cd ics-mcp
 ICS_URL="file:///path/to/calendar.ics" uv run ics-mcp
 ```
+
+Install the locked dependencies and run the regression tests:
+
+```bash
+uv sync --locked
+uv run --locked python -m unittest discover -s tests -v
+```
+
+Tests use synthetic calendars, HTTP mocks and a loopback-only fixture for real MCP STDIO sessions. No real calendar provider is contacted. Provision a reviewed, locked environment before launching this server as a service; copying a macOS virtual environment to Linux is not supported.
 
 ## License
 

@@ -8,8 +8,7 @@ dist/
 .venv/
 venv/
 
-# uv
-uv.lock
+# Keep uv.lock tracked for repeatable dependency resolution.
 
 # Local test artifacts
 *.ics

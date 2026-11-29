@@ -1,14 +1,14 @@
 [project]
 name = "ics-mcp"
 version = "0.1.0"
-description = "Read-only MCP server that exposes an iCalendar (.ics) feed — e.g. a published Outlook/Exchange calendar — as calendar query tools."
+description = "Read-only MCP server that exposes an iCalendar (.ics) subscription feed as calendar query tools."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Medical Informatics Engineering" }]
 keywords = ["mcp", "ical", "ics", "calendar", "outlook", "exchange"]
 dependencies = [
-    "mcp>=1.2.0,<2",
+    "mcp>=1.30.0,<2",
     "icalendar>=5.0.11",
     "python-dateutil>=2.8.2",
     "recurring-ical-events>=2.1.0",
