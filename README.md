@@ -84,6 +84,8 @@ ICS_URL="https://outlook.office365.com/owa/calendar/<id>/calendar.ics" \
 Anyone with the published ICS link can read the calendar, so treat the URL as a
 secret and keep it out of source control (pass it via `environment`, as above).
 
+Private feed URLs are kept out of HTTP request logs and fetch-error messages. HTTP status codes remain available for diagnosis, while network, file and parser failures return sanitized errors. Do not include subscription URLs or private event contents in bug reports.
+
 ## Development
 
 ```bash

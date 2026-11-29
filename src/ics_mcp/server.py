@@ -24,6 +24,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Optional
 
 import httpx
+import logging
 import recurring_ical_events
 from dateutil import parser as dateparser
 from icalendar import Calendar
@@ -60,6 +61,10 @@ LOCAL_TZ = _local_tz()
 
 mcp = FastMCP("ics-mcp")
 
+# Request URLs can contain bearer-like private calendar subscription tokens.
+for _logger_name in ("httpx", "httpcore"):
+    logging.getLogger(_logger_name).setLevel(logging.WARNING)
+
 
 # --------------------------------------------------------------------------- #
 # Feed fetching + caching
@@ -92,8 +97,8 @@ def _get_calendar(force: bool = False) -> Calendar:
         and (now - _cache["fetched_at"]) < CACHE_TTL
     ):
         return _cache["calendar"]
-    raw = _fetch_raw()
-    cal = Calendar.from_ical(raw)
+    raw = _read_feed_safely()
+    cal = _parse_feed_safely(raw)
     _cache.update(fetched_at=now, calendar=cal, raw_len=len(raw))
     return cal
 
@@ -299,6 +304,31 @@ def get_calendar_info() -> dict[str, Any]:
         "cache_ttl_seconds": CACHE_TTL,
         "note": "Read-only. Recurring events are expanded on query.",
     }
+
+
+def _read_feed_safely() -> bytes:
+    """Keep credentials in configured feed URLs out of MCP errors and traces."""
+    try:
+        return _fetch_raw()
+    except httpx.HTTPStatusError as error:
+        raise RuntimeError(f"Calendar feed returned HTTP {error.response.status_code}") from None
+    except httpx.TimeoutException:
+        raise RuntimeError("Calendar feed request timed out; retry later") from None
+    except (httpx.HTTPError, httpx.InvalidURL):
+        raise RuntimeError("Calendar feed could not be fetched due to a network or TLS error") from None
+    except OSError:
+        raise RuntimeError("Calendar feed file could not be read") from None
+
+
+def _parse_feed_safely(raw: bytes) -> Calendar:
+    """Parser failures may echo private feed contents, so report a safe error."""
+    try:
+        cal = Calendar.from_ical(raw)
+        if cal.name != "VCALENDAR":
+            raise ValueError
+        return cal
+    except Exception:
+        raise RuntimeError("Calendar feed is not a valid iCalendar document") from None
 
 
 def main() -> None:
